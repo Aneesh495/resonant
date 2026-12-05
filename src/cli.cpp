@@ -287,6 +287,7 @@ int main(int argc, char** argv) {
     try {
         if (argc == 1) usage();
         else command(argv[1], std::span(argv + 2, static_cast<std::size_t>(argc - 2)));
+        if (!std::cout.flush()) throw std::runtime_error("failed to write standard output");
         return 0;
     } catch (const std::exception& error) {
         std::cerr << "resonant: " << error.what() << '\n';
