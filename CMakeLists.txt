@@ -58,6 +58,11 @@ endif()
 
 add_executable(resonant src/cli.cpp)
 target_link_libraries(resonant PRIVATE resonant_core)
+if(BUILD_TESTING AND EXISTS "/dev/full")
+  add_test(NAME cli_stdout_failure COMMAND sh -c
+    [=[out=$("$1" schedule "$2" 2>&1 >/dev/full); status=$?; test "$status" -eq 1 && test "$out" = "resonant: failed to write standard output"]=]
+    sh "$<TARGET_FILE:resonant>" "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/tempo-probe.rsn")
+endif()
 install(TARGETS resonant RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
 resonant_test(spectral)
