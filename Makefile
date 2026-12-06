@@ -1,5 +1,6 @@
 BUILD ?= build
 CMAKE ?= cmake
+CTEST ?= $(if $(findstring /,$(CMAKE)),$(dir $(CMAKE))ctest,ctest)
 CONFIG ?= Release
 JOBS ?= 4
 
@@ -18,7 +19,7 @@ build: bootstrap
 	$(CMAKE) --build $(BUILD) --parallel $(JOBS)
 
 test: build
-	ctest --test-dir $(BUILD) --output-on-failure
+	$(CTEST) --test-dir "$(BUILD)" --output-on-failure --no-tests=error
 
 BIN = $(BUILD)/resonant
 PATCH ?= patches/ember-keys.rpatch
