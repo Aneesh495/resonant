@@ -6,7 +6,7 @@ JOBS ?= 4
 
 .PHONY: bootstrap doctor build test
 bootstrap:
-	$(CMAKE) -S . -B $(BUILD) -DCMAKE_BUILD_TYPE=$(CONFIG) $(CMAKE_ARGS)
+	$(CMAKE) -S . -B "$(BUILD)" -DCMAKE_BUILD_TYPE=$(CONFIG) $(CMAKE_ARGS)
 
 doctor:
 	uname -sm
@@ -16,7 +16,7 @@ doctor:
 	@if command -v pkg-config >/dev/null; then pkg-config --modversion portaudio-2.0 || true; fi
 
 build: bootstrap
-	$(CMAKE) --build $(BUILD) --parallel $(JOBS)
+	$(CMAKE) --build "$(BUILD)" --parallel $(JOBS)
 
 test: build
 	$(CTEST) --test-dir "$(BUILD)" --output-on-failure --no-tests=error
@@ -35,27 +35,27 @@ GAIN ?= 0
 .PHONY: compile-patch verify-bytecode render-audio demo device-smoke device-soak
 compile-patch: build
 	mkdir -p "$$(dirname "$(BYTECODE)")"
-	$(BIN) compile "$(PATCH)" "$(BYTECODE)"
+	"$(BIN)" compile "$(PATCH)" "$(BYTECODE)"
 
 verify-bytecode: build
-	$(BIN) verify "$(BYTECODE)"
+	"$(BIN)" verify "$(BYTECODE)"
 
 render-audio: build
 	mkdir -p "$$(dirname "$(WAVE)")"
-	$(BIN) render "$(SESSION)" "$(WAVE)" "$(RATE)" "$(BLOCK)"
+	"$(BIN)" render "$(SESSION)" "$(WAVE)" "$(RATE)" "$(BLOCK)"
 
 demo: compile-patch render-audio
-	$(BIN) verify "$(BYTECODE)"
-	$(BIN) inspect "$(PATCH)"
-	$(BIN) wave-info "$(WAVE)"
+	"$(BIN)" verify "$(BYTECODE)"
+	"$(BIN)" inspect "$(PATCH)"
+	"$(BIN)" wave-info "$(WAVE)"
 
 device-smoke: build
-	$(BIN) devices
-	$(BIN) play "$(PATCH)" "$(SECONDS)" "$(GAIN)" "$(DEVICE)" "$(RATE)" "$(BLOCK)"
+	"$(BIN)" devices
+	"$(BIN)" play "$(PATCH)" "$(SECONDS)" "$(GAIN)" "$(DEVICE)" "$(RATE)" "$(BLOCK)"
 
 device-soak: build
 	mkdir -p out
-	$(BIN) play "$(REFERENCE_PATCH)" 28800 "$(GAIN)" "$(DEVICE)" 48000 128 out/device-soak.csv
+	"$(BIN)" play "$(REFERENCE_PATCH)" 28800 "$(GAIN)" "$(DEVICE)" 48000 128 out/device-soak.csv
 
 .PHONY: workbench
 workbench: build
@@ -70,10 +70,10 @@ data:
 
 .PHONY: realtime-audit stress
 realtime-audit: build
-	$(BUILD)/resonant_campaigns audit
+	"$(BUILD)/resonant_campaigns" audit
 
 stress: build
-	$(BUILD)/resonant_campaigns swap
+	"$(BUILD)/resonant_campaigns" swap
 
 .PHONY: dsp-check
 dsp-check: build
@@ -98,7 +98,7 @@ negative-controls:
 
 bench: build
 	mkdir -p out
-	$(BIN) play "$(REFERENCE_PATCH)" "$(SECONDS)" 0 "$(DEVICE)" 48000 128 out/device.csv
+	"$(BIN)" play "$(REFERENCE_PATCH)" "$(SECONDS)" 0 "$(DEVICE)" 48000 128 out/device.csv
 
 release: test demo
 	$(CMAKE) --install "$(BUILD)" --prefix "$(STAGE)"
