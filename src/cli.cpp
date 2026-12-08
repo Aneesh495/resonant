@@ -275,7 +275,8 @@ void command(std::string_view mode, std::span<char*> args) {
         if (Device::built()) list_devices();
     } else if (mode == "play") {
         device_run(args);
-    } else if (mode == "help") {
+    } else if (mode == "help" || mode == "--help" || mode == "-h") {
+        require_count(args, 0, 0);
         usage();
     } else {
         throw std::runtime_error("unknown command; run resonant help");
