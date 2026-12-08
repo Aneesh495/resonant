@@ -58,6 +58,12 @@ endif()
 
 add_executable(resonant src/cli.cpp)
 target_link_libraries(resonant PRIVATE resonant_core)
+if(BUILD_TESTING)
+  add_test(NAME cli_help COMMAND resonant --help)
+  set_tests_properties(cli_help PROPERTIES PASS_REGULAR_EXPRESSION "resonant render-patch")
+  add_test(NAME cli_help_rejects_operands COMMAND resonant help unexpected)
+  set_tests_properties(cli_help_rejects_operands PROPERTIES WILL_FAIL TRUE)
+endif()
 if(BUILD_TESTING AND EXISTS "/dev/full")
   add_test(NAME cli_stdout_failure COMMAND sh -c
     [=[out=$("$1" schedule "$2" 2>&1 >/dev/full); status=$?; test "$status" -eq 1 && test "$out" = "resonant: failed to write standard output"]=]
