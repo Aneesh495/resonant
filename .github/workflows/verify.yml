@@ -26,7 +26,14 @@ jobs:
       - run: make acceptance PROFILE=diagnostic RUN_ID=hosted
       - run: make verify RUN_ID=hosted
       - run: make negative-controls RUN_ID=hosted
-      - run: make release
+      - run: make release CMAKE_ARGS=-DRESONANT_DEVICE=OFF
+      - name: Smoke-test the installed CLI and bundled composition
+        shell: bash
+        run: |
+          stage="$GITHUB_WORKSPACE/out/stage"
+          cd "$RUNNER_TEMP"
+          "$stage/bin/resonant" render "$stage/share/resonant/compositions/ember-motif.rsn" resonant-smoke.wav 48000 128
+          "$stage/bin/resonant" wave-info resonant-smoke.wav
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
