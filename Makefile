@@ -105,7 +105,7 @@ release: test demo
 
 .PHONY: docs
 docs:
-	python3 tools/check_docs.py
+	python3 tests/check_docs.py
 
 FUZZ_BUILD ?= build-fuzz
 FUZZ_CMAKE_ARGS ?=
