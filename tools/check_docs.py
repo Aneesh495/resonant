@@ -8,9 +8,11 @@ from xml.etree import ElementTree
 
 
 def main():
-    prose = [Path("README.md"), *Path("docs").rglob("*.md")]
+    root = Path(__file__).resolve().parents[1]
+    docs = root / "docs"
+    prose = [root / "README.md", *docs.rglob("*.md")]
     for path in prose:
-        text = path.read_text()
+        text = path.read_text(encoding="utf-8")
         if "\u2014" in text:
             raise ValueError(f"em dash in {path}")
         for destination in re.findall(r"\]\(([^\s)]+)\)", text):
@@ -19,7 +21,7 @@ def main():
             name = destination.split("#", 1)[0]
             if not (path.parent / name).exists():
                 raise ValueError(f"broken local link in {path}: {destination}")
-    diagrams = sorted(Path("docs/diagrams").glob("*.dot"))
+    diagrams = sorted((docs / "diagrams").glob("*.dot"))
     if len(diagrams) != 12:
         raise ValueError("missing diagram source")
     for source in diagrams:
