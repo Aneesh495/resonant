@@ -33,6 +33,31 @@ int main() {
         CHECK(render_offline(program.program, timeline, 48000, block).samples == first.samples);
     }
 
+    // A beat at 123 BPM is not a whole number of samples at 44.1 kHz.
+    // Repeating a rounded beat should not accumulate timing error.
+    Session fractional = session;
+    fractional.length = 3 * ticks_per_quarter;
+    fractional.tempo = {{0, 487805}, {2 * ticks_per_quarter, 500000}};
+    fractional.loop = {ticks_per_quarter, 2 * ticks_per_quarter, 64};
+    fractional.notes = {{ticks_per_quarter, ticks_per_quarter / 2, 0, 69, 0.5F}};
+    fractional.automation.clear();
+    const auto repeated = schedule(fractional, 44100);
+    const auto rounded_frame = [](std::uint64_t frames_numerator) {
+        return (frames_numerator + 1000000) / 2000000;
+    };
+    const auto beat = 2ULL * 487805 * 44100;
+    CHECK(repeated.frames == rounded_frame(65 * beat + 2ULL * 500000 * 44100));
+    std::size_t played = 0;
+    for (const auto& event : repeated.events) {
+        if (event.type == EventType::note_on) {
+            CHECK(event.frame == rounded_frame((played + 1) * beat));
+            ++played;
+        } else if (event.type == EventType::note_off) {
+            CHECK(event.frame == rounded_frame(played * beat + beat / 2));
+        }
+    }
+    CHECK(played == 64);
+
     auto broken = current;
     broken.replace(17, 1, "8");
     rejects([&] { (void)parse_session(broken); });
