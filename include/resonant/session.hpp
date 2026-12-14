@@ -17,6 +17,9 @@ struct Tempo {
     std::uint32_t microseconds_per_quarter;
 };
 
+struct Session;
+struct Timeline;
+
 class TempoMap {
 public:
     explicit TempoMap(std::span<const Tempo> changes);
@@ -24,6 +27,9 @@ public:
     [[nodiscard]] std::uint64_t tick(std::uint64_t frame, std::uint32_t rate) const;
 
 private:
+    friend Timeline schedule(const Session&, std::uint32_t);
+    [[nodiscard]] std::uint64_t elapsed_at(std::uint64_t tick) const;
+
     struct Segment {
         Tempo change;
         std::uint64_t elapsed;
