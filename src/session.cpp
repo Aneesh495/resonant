@@ -25,6 +25,11 @@ void check_rate(std::uint32_t rate) {
     check(rate >= 8000 && rate <= 192000, "unsupported sample rate");
 }
 
+std::uint64_t frame_at_time(std::uint64_t elapsed, std::uint32_t rate) {
+    return elapsed / time_units_per_second * rate +
+           (elapsed % time_units_per_second * rate + time_units_per_second / 2) / time_units_per_second;
+}
+
 bool identifier(std::string_view name) {
     const auto initial = [](char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_'; };
     return !name.empty() && name.size() <= 63 && initial(name.front()) &&
@@ -121,14 +126,16 @@ TempoMap::TempoMap(std::span<const Tempo> changes) {
     }
 }
 
-std::uint64_t TempoMap::frame(std::uint64_t tick_value, std::uint32_t rate) const {
-    check_rate(rate);
+std::uint64_t TempoMap::elapsed_at(std::uint64_t tick_value) const {
     check(tick_value <= max_tick, "tick exceeds supported range");
     const auto found = std::ranges::upper_bound(segments_, tick_value, {}, [](const auto& segment) { return segment.change.tick; });
     const auto& entry = *(found - 1);
-    const auto elapsed = entry.elapsed + (tick_value - entry.change.tick) * entry.change.microseconds_per_quarter;
-    return elapsed / time_units_per_second * rate +
-           (elapsed % time_units_per_second * rate + time_units_per_second / 2) / time_units_per_second;
+    return entry.elapsed + (tick_value - entry.change.tick) * entry.change.microseconds_per_quarter;
+}
+
+std::uint64_t TempoMap::frame(std::uint64_t tick_value, std::uint32_t rate) const {
+    check_rate(rate);
+    return frame_at_time(elapsed_at(tick_value), rate);
 }
 
 std::uint64_t TempoMap::tick(std::uint64_t frame_value, std::uint32_t rate) const {
@@ -219,36 +226,43 @@ std::string encode_session(const Session& session) {
 
 Timeline schedule(const Session& session, std::uint32_t rate) {
     validate(session);
+    check_rate(rate);
     const TempoMap tempo(session.tempo);
     Timeline result{};
+    // Accumulate exact elapsed time across slices before rounding to samples.
+    // Even 64 repeats of max_tick at the slowest tempo fit in uint64_t.
+    std::uint64_t elapsed = 0;
     const auto append = [&](Event event) {
         check(result.events.size() < max_scheduled_events, "expanded event budget exceeded");
         result.events.push_back(event);
     };
     const auto slice = [&](std::uint64_t begin, std::uint64_t end) {
-        const auto start = tempo.frame(begin, rate);
-        const auto length = tempo.frame(end, rate) - start;
-        const auto at = [&](std::uint64_t tick) { return result.frames + tempo.frame(tick, rate) - start; };
+        const auto start = tempo.elapsed_at(begin);
+        const auto at = [&](std::uint64_t tick) {
+            return frame_at_time(elapsed + (tempo.elapsed_at(tick) - start), rate);
+        };
+        const auto end_frame = at(end);
         for (const auto& n : session.notes) {
             if (n.tick >= begin && n.tick < end) {
                 const auto off = std::max(at(n.tick) + 1, at(std::min(end, n.tick + n.duration)));
-                if (at(n.tick) < result.frames + length) {
+                if (at(n.tick) < end_frame) {
                     append({at(n.tick), EventType::note_on, n.channel, n.pitch, 0, n.velocity});
                     append({off, EventType::note_off, n.channel, n.pitch});
                 }
             }
         }
         for (const auto& p : session.pedal) {
-            if (p.tick >= begin && p.tick < end && at(p.tick) < result.frames + length) {
+            if (p.tick >= begin && p.tick < end && at(p.tick) < end_frame) {
                 append({at(p.tick), EventType::sustain, p.channel, 0, 0, p.down ? 1.0F : 0.0F});
             }
         }
         for (const auto& a : session.automation) {
-            if (a.tick >= begin && a.tick < end && at(a.tick) < result.frames + length) {
+            if (a.tick >= begin && a.tick < end && at(a.tick) < end_frame) {
                 append({at(a.tick), EventType::parameter, 0, 0, name_key(a.parameter), a.value, a.ramp_frames});
             }
         }
-        result.frames += length;
+        elapsed += tempo.elapsed_at(end) - start;
+        result.frames = end_frame;
     };
     if (session.loop.passes == 1) {
         slice(0, session.length);
