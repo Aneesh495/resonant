@@ -6,6 +6,8 @@ Resonant is a programmable stereo instrument. A patch becomes typed, bounded DSP
 
 [Compact workbench](docs/media/workbench-compact.png) · [Architecture](docs/ARCHITECTURE.md) · [Diagrams](docs/diagrams/README.md) · [Current limits](docs/BUILD_STATUS.md)
 
+The installed CLI reports its build version with `resonant --version`.
+
 ## Play a patch
 
 Build with CMake 3.25+, a C++23 compiler and Make. Use Python 3.11+ for the diagnostics and gallery. macOS uses AppKit for the workbench. Install PortAudio 19.7 with Homebrew for hardware playback on macOS.

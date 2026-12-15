@@ -191,7 +191,8 @@ void device_run(std::span<char*> args) {
 }
 
 void usage() {
-    std::cout << "resonant compile PATCH BYTECODE\n"
+    std::cout << "resonant --version\n"
+              << "resonant compile PATCH BYTECODE\n"
               << "resonant verify BYTECODE\n"
               << "resonant inspect PATCH\n"
               << "resonant render SESSION WAVE [RATE [BLOCK [ENCODING [scalar|block]]]]\n"
@@ -275,6 +276,9 @@ void command(std::string_view mode, std::span<char*> args) {
         if (Device::built()) list_devices();
     } else if (mode == "play") {
         device_run(args);
+    } else if (mode == "--version") {
+        require_count(args, 0, 0);
+        std::cout << "resonant " << RESONANT_VERSION << '\n';
     } else if (mode == "help" || mode == "--help" || mode == "-h") {
         require_count(args, 0, 0);
         usage();
