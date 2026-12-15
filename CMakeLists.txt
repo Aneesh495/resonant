@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(Resonant VERSION 0.1.0 LANGUAGES CXX)
+project(Resonant VERSION 0.1.1 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED YES)
 set(CMAKE_CXX_EXTENSIONS NO)
@@ -58,7 +58,13 @@ endif()
 
 add_executable(resonant src/cli.cpp)
 target_link_libraries(resonant PRIVATE resonant_core)
+target_compile_definitions(resonant PRIVATE RESONANT_VERSION="${PROJECT_VERSION}")
 if(BUILD_TESTING)
+  add_test(NAME cli_version COMMAND ${CMAKE_COMMAND}
+    -DCLI=$<TARGET_FILE:resonant> -DVERSION=${PROJECT_VERSION}
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_cli_version.cmake)
+  add_test(NAME cli_version_rejects_operands COMMAND resonant --version unexpected)
+  set_tests_properties(cli_version_rejects_operands PROPERTIES WILL_FAIL TRUE)
   add_test(NAME cli_help COMMAND resonant --help)
   set_tests_properties(cli_help PROPERTIES PASS_REGULAR_EXPRESSION "resonant render-patch")
   add_test(NAME cli_help_rejects_operands COMMAND resonant help unexpected)
