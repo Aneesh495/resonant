@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+from urllib.parse import urlsplit
 from xml.etree import ElementTree
 
 
@@ -16,7 +17,7 @@ def main():
         if "\u2014" in text:
             raise ValueError(f"em dash in {path}")
         for destination in re.findall(r"\]\(([^\s)]+)\)", text):
-            if "://" in destination or destination.startswith("#"):
+            if urlsplit(destination).scheme or destination.startswith(("#", "//")):
                 continue
             name = destination.split("#", 1)[0]
             if not (path.parent / name).exists():
