@@ -27,7 +27,7 @@ def git(*args):
 
 def inventory(output):
     return {path.relative_to(output).as_posix(): {"sha256": digest(path), "bytes": path.stat().st_size}
-            for path in sorted(output.rglob("*")) if path.is_file() and path.name != "MANIFEST.json"}
+            for path in sorted(output.rglob("*")) if path.is_file() and path != output / "MANIFEST.json"}
 
 
 class Recorder:
