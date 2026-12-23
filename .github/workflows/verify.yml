@@ -21,6 +21,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - run: python3 tests/test_command_receipts.py
       - run: make build CMAKE_ARGS=-DRESONANT_DEVICE=OFF
       - run: make docs
       - run: make acceptance PROFILE=diagnostic RUN_ID=hosted
