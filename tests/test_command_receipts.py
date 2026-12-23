@@ -5,7 +5,8 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from verify_evidence import Rejection, verify_command_records, RATES, BLOCKS
+from verify_evidence import Rejection, verify_command_records, verify_inventory, RATES, BLOCKS
+from evidence import inventory, write
 
 
 class CommandReceipts(unittest.TestCase):
@@ -25,6 +26,17 @@ class CommandReceipts(unittest.TestCase):
     def check(self):
         self.path.write_text("".join(json.dumps(r) + "\n" for r in self.rows))
         verify_command_records(self.path, self.report)
+
+    def test_nested_manifest_is_included_in_collector_inventory(self):
+        root = Path(self.dir.name)
+        nested = root / "gallery"
+        nested.mkdir()
+        (nested / "MANIFEST.json").write_text("{}")
+        (root / "MANIFEST.json").write_text("{}")
+        receipts = inventory(root)
+        self.assertEqual(set(receipts), {"gallery/MANIFEST.json"})
+        write(root / "MANIFEST.json", receipts)
+        self.assertEqual(verify_inventory(root), {"gallery/MANIFEST.json"})
 
     def test_valid_optional_failure_is_not_a_gate(self):
         self.check()
