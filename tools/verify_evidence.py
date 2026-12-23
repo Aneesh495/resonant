@@ -396,6 +396,39 @@ def check_gallery(root, trusted):
     return {"patches": len(patches), "scores": len(scores)}
 
 
+def verify_command_records(path, report):
+    # The expected gates come from the verified profile, not the untrusted
+    # receipt declaring its own failure optional.
+    required = {"compiler", "verifier", "event_tape", "render", "tests", "swap",
+                "allocation", "compiler_version", "cmake_version", "spectral"}
+    required.update(f"block-{rate}-{block}" for rate in RATES for block in BLOCKS)
+    required.update(f"scalar-{rate}" for rate in RATES)
+    for key in ("device_requested", "gallery_requested", "workbench_requested"):
+        require(type(report[key]) is bool, f"invalid {key} flag")
+    if report["gallery_requested"]:
+        required.add("gallery")
+    if report["device_requested"]:
+        required.add("device")
+    if report["workbench_requested"]:
+        require(report["device_requested"], "workbench requires device profile")
+        required.update({"workbench", "midi_device"})
+    rows = {}
+    for line in path.read_text().splitlines():
+        row = json.loads(line, object_pairs_hook=pairs,
+                         parse_constant=lambda x: require(False, f"nonfinite JSON constant {x}"))
+        name = row["name"]
+        require(isinstance(name, str) and name not in rows, "duplicate or invalid command name")
+        require(type(row["required"]) is bool and type(row["exit"]) is int,
+                "invalid command receipt types")
+        rows[name] = row
+    require(set(rows) == required | {"doctor"}, "command observations differ from diagnostic profile")
+    for name in required:
+        require(rows[name]["required"] and rows[name]["exit"] == 0,
+                f"required diagnostic command failed: {name}")
+    require(not rows["doctor"]["required"], "doctor should be optional")
+    require(report["command_failures"] == [], "report declares failed commands")
+
+
 def verify(root, repo, expected, engine):
     verify_inventory(root)
     commit, trusted = verify_source(root, repo, expected)
@@ -438,10 +471,7 @@ def verify(root, repo, expected, engine):
         result["workbench"] = check_workbench(root, repo, commit, engine)
     if report["gallery_requested"]:
         result["gallery"] = check_gallery(root, trusted)
-    recorded = [json.loads(line) for line in (root / "COMMANDS.jsonl").read_text().splitlines()]
-    require({x["name"] for x in recorded} >= {"tests", "swap", "allocation", "spectral", "event_tape", "render"},
-            "required command observations missing")
-    require(all(x["exit"] == 0 for x in recorded if x["required"]), "required diagnostic command exited nonzero")
+    verify_command_records(root / "COMMANDS.jsonl", report)
     require(report["status"] == "diagnostic", "diagnostic status does not match command results")
     return result
 
