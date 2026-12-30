@@ -1,0 +1,74 @@
+name: Resonant silent compiler Pages
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  native-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compile original C++ compiler without audio hardware
+        run: |
+          cmake -S . -B build-pages -DCMAKE_BUILD_TYPE=Release -DRESONANT_DEVICE=OFF -DRESONANT_WORKBENCH=OFF -DBUILD_TESTING=OFF
+          cmake --build build-pages --target resonant --parallel 2
+          python3 pages-bytecode/build.py
+      - name: Browser acceptance
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1
+          npx playwright install --with-deps chromium
+          python3 -m http.server 8087 --bind 127.0.0.1 --directory build-demo &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          for i in {1..30}; do curl -fsS http://127.0.0.1:8087/ -o /dev/null && break; sleep 1; done
+          node pages-bytecode/check.mjs http://127.0.0.1:8087/ build-demo/native.json
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build-demo
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-bytecode-receipts
+          path: build-demo/native.json
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: native-browser
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+  production-browser:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: deploy
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-bytecode-receipts
+          path: build-demo
+      - name: Verify production exact compiler receipts
+        run: |
+          for i in {1..30}; do curl -fsS https://aneesh495.github.io/resonant/native.json -o /tmp/live-resonant.json && cmp -s build-demo/native.json /tmp/live-resonant.json && break; sleep 5; done
+          cmp build-demo/native.json /tmp/live-resonant.json
+          npm install --no-save --package-lock=false playwright@1.51.1
+          npx playwright install --with-deps chromium
+          node pages-bytecode/check.mjs https://aneesh495.github.io/resonant/ build-demo/native.json
